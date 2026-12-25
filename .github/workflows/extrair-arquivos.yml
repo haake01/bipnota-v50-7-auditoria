@@ -1,0 +1,55 @@
+name: Extrair arquivos
+
+on:
+  push:
+    paths:
+      - "bipnota-v50-7-auditoria-repo.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extrair:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair ZIP para a raiz do repositório
+        run: |
+          python3 - <<'PY'
+          import os, shutil, zipfile
+          zip_name = "bipnota-v50-7-auditoria-repo.zip"
+          dest = "_extracted"
+          if os.path.exists(dest):
+              shutil.rmtree(dest)
+          os.makedirs(dest)
+          with zipfile.ZipFile(zip_name) as z:
+              names = [n for n in z.namelist() if n and not n.startswith("__MACOSX/") and not n.endswith(".DS_Store")]
+              z.extractall(dest, members=names)
+          entries = [e for e in os.listdir(dest) if e not in ("__MACOSX", ".DS_Store")]
+          src = dest
+          if len(entries) == 1 and os.path.isdir(os.path.join(dest, entries[0])):
+              src = os.path.join(dest, entries[0])
+          for item in os.listdir(src):
+              if item == ".git":
+                  continue
+              s = os.path.join(src, item)
+              d = os.path.join(".", item)
+              if os.path.isdir(s):
+                  shutil.copytree(s, d, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(s, d)
+          shutil.rmtree(dest)
+          print("Arquivos extraídos de", zip_name)
+          PY
+          rm -f bipnota-v50-7-auditoria-repo.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nenhuma alteração para confirmar."
+          else
+            git commit -m "Extrair arquivos da v50.7"
+            git push
+          fi
